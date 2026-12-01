@@ -4,6 +4,12 @@ import bcrypt from "bcryptjs"
 const db = new PrismaClient()
 
 async function main() {
+  const existingUsers = await db.user.count()
+  if (existingUsers > 0) {
+    console.log("Database already initialized (users exist). Skipping seed.")
+    return
+  }
+
   console.log("Seeding database...")
 
   const ownerRole = await db.role.upsert({
