@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String              @id @default(cuid())
+  name               String
+  email              String              @unique
+  passwordHash       String?
+  roleId             String
+  role               Role                @relation(fields: [roleId], references: [id])
+  isActive           Boolean             @default(true)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  transactions       Transaction[]
+  inventoryMovements InventoryMovement[]
+  auditLogs          AuditLog[]
+  accounts           Account[]
+  sessions           Session[]
+
+  @@index([roleId])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Role {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+  users       User[]
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+}
+
+model Product {
+  id                 String              @id @default(cuid())
+  sku                String              @unique
+  barcode            String?             @unique
+  name               String
+  description        String?
+  categoryId         String
+  category           Category            @relation(fields: [categoryId], references: [id])
+  purchasePrice      Decimal             @db.Decimal(15, 2)
+  sellingPrice       Decimal             @db.Decimal(15, 2)
+  stock              Int                 @default(0)
+  minimumStock       Int                 @default(0)
+  unit               String              @default("pcs")
+  imageUrl           String?
+  isActive           Boolean             @default(true)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  transactionItems   TransactionItem[]
+  inventoryMovements InventoryMovement[]
+
+  @@index([barcode])
+  @@index([sku])
+  @@index([name])
+  @@index([categoryId])
+}
+
+model Transaction {
+  id                String            @id @default(cuid())
+  transactionNumber String            @unique
+  cashierId         String
+  cashier           User              @relation(fields: [cashierId], references: [id])
+  subtotal          Decimal           @db.Decimal(15, 2)
+  discountAmount    Decimal           @default(0) @db.Decimal(15, 2)
+  taxAmount         Decimal           @default(0) @db.Decimal(15, 2)
+  totalAmount       Decimal           @db.Decimal(15, 2)
+  amountPaid        Decimal           @db.Decimal(15, 2)
+  changeAmount      Decimal           @default(0) @db.Decimal(15, 2)
+  paymentMethod     PaymentMethod
+  status            TransactionStatus @default(COMPLETED)
+  idempotencyKey    String            @unique
+  notes             String?
+  createdAt         DateTime          @default(now())
+  items             TransactionItem[]
+
+  @@index([cashierId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([transactionNumber])
+}
+
+model TransactionItem {
+  id                    String      @id @default(cuid())
+  transactionId         String
+  transaction           Transaction @relation(fields: [transactionId], references: [id])
+  productId             String
+  product               Product     @relation(fields: [productId], references: [id])
+  productNameSnapshot   String
+  barcodeSnapshot       String?
+  skuSnapshot           String
+  quantity              Int
+  purchasePriceSnapshot Decimal     @db.Decimal(15, 2)
+  sellingPriceSnapshot  Decimal     @db.Decimal(15, 2)
+  discountAmount        Decimal     @default(0) @db.Decimal(15, 2)
+  lineSubtotal          Decimal     @db.Decimal(15, 2)
+
+  @@index([transactionId])
+  @@index([productId])
+}
+
+model InventoryMovement {
+  id             String       @id @default(cuid())
+  productId      String
+  product        Product      @relation(fields: [productId], references: [id])
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  movementType   MovementType
+  quantityDelta  Int
+  previousStock  Int
+  resultingStock Int
+  reason         String?
+  referenceType  String?
+  referenceId    String?
+  createdAt      DateTime     @default(now())
+
+  @@index([productId])
+  @@index([userId])
+  @@index([createdAt])
+  @@index([movementType])
+}
+
+model StoreSetting {
+  id                String  @id @default(cuid())
+  storeName         String  @default("Modern POS")
+  storeAddress      String?
+  storePhone        String?
+  storeLogo         String?
+  currency          String  @default("IDR")
+  taxEnabled        Boolean @default(false)
+  taxRate           Decimal @default(0) @db.Decimal(5, 2)
+  receiptFooter     String?
+  receiptPaperWidth String  @default("80mm")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([entityType])
+  @@index([createdAt])
+}
+
+enum PaymentMethod {
+  CASH
+  DEBIT_CARD
+  CREDIT_CARD
+  QRIS
+}
+
+enum TransactionStatus {
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum MovementType {
+  INITIAL_STOCK
+  STOCK_IN
+  SALE
+  ADJUSTMENT
+  RETURN
+  CANCELLATION_REVERSAL
+}
