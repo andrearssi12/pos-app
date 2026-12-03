@@ -1,19 +1,19 @@
-import { auth } from "@/auth"
 import { redirect } from "next/navigation"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { AppHeader } from "@/components/layout/app-header"
-import { db } from "@/server/db"
+import { getRequestSession } from "@/server/auth-guard"
+import { getStoreSettings } from "@/features/settings/actions"
 
 export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const session = await auth()
+  const session = await getRequestSession()
   if (!session) redirect("/login")
 
-  const storeSetting = await db.storeSetting.findFirst().catch(() => null)
+  const storeSetting = await getStoreSettings().catch(() => null)
 
   return (
     <SidebarProvider>

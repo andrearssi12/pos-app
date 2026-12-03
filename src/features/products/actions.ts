@@ -75,6 +75,29 @@ export async function getProducts(params?: {
     where.stock = { lte: 0 }
   }
 
+  const requiresStockRatioFilter = params?.stockStatus === "low" || params?.stockStatus === "in"
+
+  if (!requiresStockRatioFilter) {
+    const [rows, total] = await Promise.all([
+      db.product.findMany({
+        where,
+        include: { category: { select: { id: true, name: true } } },
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      db.product.count({ where }),
+    ])
+
+    return {
+      items: rows.map(serializeProduct),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    }
+  }
+
   const allMatching = await db.product.findMany({
     where,
     include: { category: { select: { id: true, name: true } } },
@@ -84,9 +107,7 @@ export async function getProducts(params?: {
   const filtered =
     params?.stockStatus === "low"
       ? allMatching.filter((p) => p.stock > 0 && p.stock <= p.minimumStock)
-      : params?.stockStatus === "in"
-        ? allMatching.filter((p) => p.stock > p.minimumStock)
-        : allMatching
+      : allMatching.filter((p) => p.stock > p.minimumStock)
 
   const total = filtered.length
   const items = filtered.slice((page - 1) * pageSize, page * pageSize).map(serializeProduct)

@@ -1,13 +1,12 @@
-import { auth } from "@/auth"
-import { hasPermission, requirePermission } from "@/server/permissions"
+import { hasPermission } from "@/server/permissions"
+import { requireSessionPermission } from "@/server/auth-guard"
 import { getProducts } from "@/features/products/actions"
 import { getCategories } from "@/features/categories/actions"
 import { getStoreSettings } from "@/features/settings/actions"
 import { ProductsClient } from "@/features/products/components/products-client"
 
 export default async function ProductsPage() {
-  const session = await auth()
-  requirePermission(session?.user?.role, "viewProducts")
+  const session = await requireSessionPermission("viewProducts")
 
   const [{ items }, { items: categories }, settings] = await Promise.all([
     getProducts({ includeInactive: true, pageSize: 100 }),
@@ -15,7 +14,7 @@ export default async function ProductsPage() {
     getStoreSettings(),
   ])
 
-  const canManage = hasPermission(session?.user?.role, "manageProducts")
+  const canManage = hasPermission(session.user.role, "manageProducts")
 
   return (
     <ProductsClient

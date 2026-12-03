@@ -1,7 +1,7 @@
 "use server"
 
 import { z } from "zod"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, unstable_cache, updateTag } from "next/cache"
 import { db } from "@/server/db"
 import { requireAuthSession, requireSessionPermission } from "@/server/auth-guard"
 import { createAuditLog } from "@/server/audit"
@@ -19,29 +19,38 @@ const settingsSchema = z.object({
 
 export type StoreSettingsInput = z.infer<typeof settingsSchema>
 
+const STORE_SETTINGS_TAG = "store-settings"
+
+const DEFAULT_STORE_SETTINGS = {
+  id: "default",
+  storeName: "Modern POS Store",
+  storeAddress: "",
+  storePhone: "",
+  currency: "IDR",
+  taxEnabled: false,
+  taxRate: 0,
+  receiptFooter: "Thank you for shopping with us!",
+  receiptPaperWidth: "80mm" as const,
+}
+
+const getCachedStoreSettingsRow = unstable_cache(
+  async () => {
+    const setting = await db.storeSetting.findFirst()
+    if (!setting) return DEFAULT_STORE_SETTINGS
+
+    return {
+      ...setting,
+      taxRate: Number(setting.taxRate),
+      receiptPaperWidth: (setting.receiptPaperWidth === "58mm" ? "58mm" : "80mm") as "58mm" | "80mm",
+    }
+  },
+  [STORE_SETTINGS_TAG],
+  { tags: [STORE_SETTINGS_TAG], revalidate: 300 }
+)
+
 export async function getStoreSettings() {
   await requireAuthSession()
-
-  const setting = await db.storeSetting.findFirst()
-  if (!setting) {
-    return {
-      id: "default",
-      storeName: "Modern POS Store",
-      storeAddress: "",
-      storePhone: "",
-      currency: "IDR",
-      taxEnabled: false,
-      taxRate: 0,
-      receiptFooter: "Thank you for shopping with us!",
-      receiptPaperWidth: "80mm" as const,
-    }
-  }
-
-  return {
-    ...setting,
-    taxRate: Number(setting.taxRate),
-    receiptPaperWidth: (setting.receiptPaperWidth === "58mm" ? "58mm" : "80mm") as "58mm" | "80mm",
-  }
+  return getCachedStoreSettingsRow()
 }
 
 export async function updateStoreSettings(input: StoreSettingsInput) {
@@ -76,9 +85,14 @@ export async function updateStoreSettings(input: StoreSettingsInput) {
     action: "UPDATE_STORE_SETTINGS",
     entityType: "StoreSetting",
     entityId: updated.id,
-    metadata: { storeName: updated.storeName, taxEnabled: updated.taxEnabled, taxRate: Number(updated.taxRate) },
+    metadata: {
+      storeName: updated.storeName,
+      taxEnabled: updated.taxEnabled,
+      taxRate: Number(updated.taxRate),
+    },
   })
 
+  updateTag(STORE_SETTINGS_TAG)
   revalidatePath("/settings")
   revalidatePath("/pos")
   revalidatePath("/", "layout")

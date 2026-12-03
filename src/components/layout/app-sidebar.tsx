@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -13,6 +14,7 @@ import {
   Users,
   Settings,
   Store,
+  Loader2,
 } from "lucide-react"
 import {
   Sidebar,
@@ -51,7 +53,12 @@ interface AppSidebarProps {
 
 export function AppSidebar({ user, storeName = "Modern POS" }: AppSidebarProps) {
   const pathname = usePathname()
+  const [pendingHref, setPendingHref] = useState<string | null>(null)
   const userRole = user.role || "CASHIER"
+
+  useEffect(() => {
+    setPendingHref(null)
+  }, [pathname])
 
   const allowedItems = navItems.filter((item) => item.roles.includes(userRole))
 
@@ -72,13 +79,25 @@ export function AppSidebar({ user, storeName = "Modern POS" }: AppSidebarProps) 
             <SidebarMenu>
               {allowedItems.map((item) => {
                 const isActive = pathname === item.href || pathname.startsWith(item.href + "/")
+                const isNavigating = pendingHref === item.href && !isActive
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
                       isActive={isActive}
-                      render={<Link href={item.href} />}
+                      render={
+                        <Link
+                          href={item.href}
+                          onClick={() => {
+                            if (pathname !== item.href) setPendingHref(item.href)
+                          }}
+                        />
+                      }
                     >
-                      <item.icon className="h-4 w-4" />
+                      {isNavigating ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <item.icon className="h-4 w-4" />
+                      )}
                       <span>{item.label}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

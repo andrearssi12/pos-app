@@ -1,11 +1,9 @@
-import { auth } from "@/auth"
-import { requirePermission } from "@/server/permissions"
+import { requireSessionPermission } from "@/server/auth-guard"
 import { getStoreSettings } from "@/features/settings/actions"
 import { SettingsClient } from "@/features/settings/components/settings-client"
 
 export default async function SettingsPage() {
-  const session = await auth()
-  requirePermission(session?.user?.role, "viewSettings")
+  await requireSessionPermission("viewSettings")
 
   const settings = await getStoreSettings()
 

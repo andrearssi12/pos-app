@@ -20,20 +20,33 @@ export async function getDashboardData() {
   const txFilter = canViewAll ? {} : { cashierId: session.user.id }
 
   const [
-    todayTransactions,
+    todayAgg,
+    todayItemsAgg,
     weekTransactions,
     activeProductCount,
-    allActiveProducts,
+    lowStockProducts,
+    lowStockCountRows,
     recentTransactions,
     recentMovements,
   ] = await Promise.all([
-    db.transaction.findMany({
+    db.transaction.aggregate({
       where: {
         ...txFilter,
         status: "COMPLETED",
         createdAt: { gte: todayStart, lte: todayEnd },
       },
-      include: { items: true },
+      _sum: { totalAmount: true },
+      _count: { _all: true },
+    }),
+    db.transactionItem.aggregate({
+      where: {
+        transaction: {
+          ...txFilter,
+          status: "COMPLETED",
+          createdAt: { gte: todayStart, lte: todayEnd },
+        },
+      },
+      _sum: { quantity: true },
     }),
     db.transaction.findMany({
       where: {
@@ -44,20 +57,41 @@ export async function getDashboardData() {
       select: { createdAt: true, totalAmount: true, paymentMethod: true },
     }),
     db.product.count({ where: { isActive: true } }),
-    db.product.findMany({
-      where: { isActive: true },
-      select: { id: true, name: true, sku: true, stock: true, minimumStock: true, unit: true },
-      orderBy: { stock: "asc" },
-    }),
+    db.$queryRaw<
+      Array<{ id: string; name: string; sku: string; stock: number; minimumStock: number; unit: string }>
+    >`
+      SELECT id, name, sku, stock, "minimumStock", unit
+      FROM "Product"
+      WHERE "isActive" = true AND stock <= "minimumStock"
+      ORDER BY stock ASC
+      LIMIT 6
+    `,
+    db.$queryRaw<Array<{ count: bigint }>>`
+      SELECT COUNT(*)::bigint AS count
+      FROM "Product"
+      WHERE "isActive" = true AND stock <= "minimumStock"
+    `,
     db.transaction.findMany({
       where: txFilter,
-      include: { cashier: { select: { name: true } } },
+      select: {
+        id: true,
+        transactionNumber: true,
+        totalAmount: true,
+        paymentMethod: true,
+        status: true,
+        createdAt: true,
+        cashier: { select: { name: true } },
+      },
       orderBy: { createdAt: "desc" },
       take: 6,
     }),
     canViewAll
       ? db.inventoryMovement.findMany({
-          include: {
+          select: {
+            id: true,
+            movementType: true,
+            quantityDelta: true,
+            createdAt: true,
             product: { select: { name: true } },
             user: { select: { name: true } },
           },
@@ -67,14 +101,10 @@ export async function getDashboardData() {
       : Promise.resolve([]),
   ])
 
-  const revenueToday = todayTransactions.reduce((sum, t) => sum + Number(t.totalAmount), 0)
-  const transactionsToday = todayTransactions.length
-  const itemsSoldToday = todayTransactions.reduce(
-    (sum, t) => sum + t.items.reduce((s, i) => s + i.quantity, 0),
-    0
-  )
-
-  const lowStockProducts = allActiveProducts.filter((p) => p.stock <= p.minimumStock)
+  const revenueToday = Number(todayAgg._sum.totalAmount ?? 0)
+  const transactionsToday = todayAgg._count._all
+  const itemsSoldToday = Number(todayItemsAgg._sum.quantity ?? 0)
+  const lowStockCount = Number(lowStockCountRows[0]?.count ?? 0)
 
   // Daily revenue series for last 7 days
   const dailyMap = new Map<string, { date: string; revenue: number; count: number }>()
@@ -103,14 +133,14 @@ export async function getDashboardData() {
       transactionsToday,
       itemsSoldToday,
       activeProductCount,
-      lowStockCount: lowStockProducts.length,
+      lowStockCount,
     },
     revenueSeries: Array.from(dailyMap.values()),
     paymentBreakdown: Array.from(paymentMap.entries()).map(([method, amount]) => ({
       method: formatEnumLabel(method),
       amount,
     })),
-    lowStockProducts: lowStockProducts.slice(0, 6),
+    lowStockProducts,
     recentTransactions: recentTransactions.map((t) => ({
       id: t.id,
       transactionNumber: t.transactionNumber,
@@ -146,11 +176,22 @@ export async function getSalesReportData(params?: {
       status: "COMPLETED",
       createdAt: { gte: from, lte: to },
     },
-    include: {
+    select: {
+      createdAt: true,
+      totalAmount: true,
+      paymentMethod: true,
       items: {
-        include: {
+        select: {
+          productId: true,
+          productNameSnapshot: true,
+          skuSnapshot: true,
+          quantity: true,
+          lineSubtotal: true,
+          purchasePriceSnapshot: true,
           product: {
-            include: { category: { select: { id: true, name: true } } },
+            select: {
+              category: { select: { name: true } },
+            },
           },
         },
       },

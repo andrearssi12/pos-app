@@ -1,17 +1,26 @@
-import { auth } from "@/auth"
-import { requirePermission } from "@/server/permissions"
 import { db } from "@/server/db"
+import { requireSessionPermission } from "@/server/auth-guard"
 import { getStoreSettings } from "@/features/settings/actions"
 import { PosClient } from "@/features/pos/components/pos-client"
 
 export default async function PosPage() {
-  const session = await auth()
-  requirePermission(session?.user?.role, "processSales")
+  await requireSessionPermission("processSales")
 
   const [products, categories, storeSettings] = await Promise.all([
     db.product.findMany({
       where: { isActive: true },
-      include: { category: { select: { id: true, name: true } } },
+      select: {
+        id: true,
+        sku: true,
+        barcode: true,
+        name: true,
+        categoryId: true,
+        category: { select: { id: true, name: true } },
+        sellingPrice: true,
+        stock: true,
+        unit: true,
+        isActive: true,
+      },
       orderBy: { name: "asc" },
     }),
     db.category.findMany({
@@ -25,16 +34,8 @@ export default async function PosPage() {
   return (
     <PosClient
       initialProducts={products.map((p) => ({
-        id: p.id,
-        sku: p.sku,
-        barcode: p.barcode,
-        name: p.name,
-        categoryId: p.categoryId,
-        category: p.category,
+        ...p,
         sellingPrice: Number(p.sellingPrice),
-        stock: p.stock,
-        unit: p.unit,
-        isActive: p.isActive,
       }))}
       categories={categories}
       storeSettings={storeSettings}

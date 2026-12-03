@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation"
-import { auth } from "@/auth"
 import { hasPermission } from "@/server/permissions"
+import { getRequestSession } from "@/server/auth-guard"
 import { getTransactionById } from "@/features/transactions/actions"
 import { getStoreSettings } from "@/features/settings/actions"
 import { TransactionDetailClient } from "@/features/transactions/components/transaction-detail-client"
@@ -10,7 +10,7 @@ export default async function TransactionDetailPage({
 }: {
   params: Promise<{ id: string }>
 }) {
-  const session = await auth()
+  const session = await getRequestSession()
   const { id } = await params
 
   const [transaction, store] = await Promise.all([

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { toast } from "sonner"
-import { Download } from "lucide-react"
+import { Download, Loader2 } from "lucide-react"
 import {
   ResponsiveContainer,
   BarChart,
@@ -116,33 +116,42 @@ export function ReportsClient({ initialReport, currency }: ReportsClientProps) {
             </Button>
           </div>
         )}
+
+        {isPending && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground ml-2">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Memuat laporan...
+          </span>
+        )}
       </div>
 
-      <ReportKpiCards summary={report.summary} currency={currency} />
+      <div className={isPending ? "space-y-6 opacity-60 transition-opacity" : "space-y-6 transition-opacity"}>
+        <ReportKpiCards summary={report.summary} currency={currency} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Revenue Over Time</CardTitle>
-        </CardHeader>
-        <CardContent className="h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={report.dailySeries}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="date" fontSize={12} tickLine={false} axisLine={false} />
-              <YAxis fontSize={12} tickLine={false} axisLine={false} />
-              <Tooltip formatter={(value) => formatCurrency(Number(value ?? 0), currency)} />
-              <Bar dataKey="revenue" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Revenue Over Time</CardTitle>
+          </CardHeader>
+          <CardContent className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={report.dailySeries}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="date" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis fontSize={12} tickLine={false} axisLine={false} />
+                <Tooltip formatter={(value) => formatCurrency(Number(value ?? 0), currency)} />
+                <Bar dataKey="revenue" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
 
-      <ReportBreakdownTables
-        bestSellingProducts={report.bestSellingProducts}
-        salesByCategory={report.salesByCategory}
-        paymentBreakdown={report.paymentBreakdown}
-        currency={currency}
-      />
+        <ReportBreakdownTables
+          bestSellingProducts={report.bestSellingProducts}
+          salesByCategory={report.salesByCategory}
+          paymentBreakdown={report.paymentBreakdown}
+          currency={currency}
+        />
+      </div>
     </div>
   )
 }
