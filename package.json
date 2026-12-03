@@ -2,15 +2,19 @@
   "name": "pos-app",
   "version": "0.1.0",
   "private": true,
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/build.mjs",
+    "build": "prisma generate && next build",
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "seed": "tsx prisma/seed.ts",
-    "db:migrate:deploy": "prisma migrate deploy"
+    "db:migrate:deploy": "prisma migrate deploy",
+    "desktop:prepare": "node scripts/prepare-desktop.mjs",
+    "desktop:dev": "npm run build && npm run desktop:prepare && electron .",
+    "desktop:exe": "npm run build && npm run desktop:prepare && electron-builder --win"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
@@ -47,6 +51,8 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "playwright": "^1.65.1",
@@ -55,5 +61,46 @@
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "build": {
+    "appId": "com.modernpos.desktop",
+    "productName": "Modern POS",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "electron/main.cjs",
+      "package.json",
+      "!node_modules/**"
+    ],
+    "afterPack": "scripts/after-pack.cjs",
+    "extraResources": [
+      {
+        "from": "electron/bootstrap-db.cjs",
+        "to": "electron/bootstrap-db.cjs"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }

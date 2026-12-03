@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  output: "standalone",
   turbopack: {
     rules: {
       "*.css": {
@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
-   allowedDevOrigins: ['10.120.241.161'],
+  allowedDevOrigins: ["10.120.241.161"],
 };
 
 export default nextConfig;

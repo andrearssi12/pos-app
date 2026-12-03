@@ -3,7 +3,7 @@ import { db } from "@/server/db"
 import { calculateCartTotals, calculateChange, calculateLineSubtotal } from "@/lib/money"
 import { generateTransactionNumber } from "@/lib/utils"
 import { serializeTransaction, serializeTransactionItem } from "@/server/serializers"
-import type { PaymentMethod, Prisma } from "@prisma/client"
+import type { PaymentMethod } from "@/lib/constants"
 
 export const checkoutInputSchema = z.object({
   items: z
@@ -23,17 +23,6 @@ export const checkoutInputSchema = z.object({
 })
 
 export type CheckoutInput = z.infer<typeof checkoutInputSchema>
-
-interface LockedProductRow {
-  id: string
-  sku: string
-  barcode: string | null
-  name: string
-  purchasePrice: Prisma.Decimal
-  sellingPrice: Prisma.Decimal
-  stock: number
-  isActive: boolean
-}
 
 export async function executeCheckout(cashierId: string, rawInput: CheckoutInput) {
   const parsed = checkoutInputSchema.safeParse(rawInput)
@@ -85,16 +74,22 @@ export async function executeCheckout(cashierId: string, rawInput: CheckoutInput
       const taxEnabled = storeSetting?.taxEnabled ?? false
       const taxRate = storeSetting ? Number(storeSetting.taxRate) : 0
 
-      // Sort product IDs deterministically to prevent deadlocks
+      // Sort product IDs deterministically and load products inside transaction
       const productIds = cartItems.map((i) => i.productId).sort()
 
-      // Row-level lock on all involved products
-      const lockedProducts = await tx.$queryRaw<LockedProductRow[]>`
-        SELECT id, sku, barcode, name, "purchasePrice", "sellingPrice", stock, "isActive"
-        FROM "Product"
-        WHERE id = ANY(${productIds}::text[])
-        FOR UPDATE
-      `
+      const lockedProducts = await tx.product.findMany({
+        where: { id: { in: productIds } },
+        select: {
+          id: true,
+          sku: true,
+          barcode: true,
+          name: true,
+          purchasePrice: true,
+          sellingPrice: true,
+          stock: true,
+          isActive: true,
+        },
+      })
 
       const productMap = new Map(lockedProducts.map((p) => [p.id, p]))
 
@@ -230,12 +225,12 @@ export async function executeCheckout(cashierId: string, rawInput: CheckoutInput
           action: "COMPLETE_SALE",
           entityType: "Transaction",
           entityId: createdTx.id,
-          metadata: {
+          metadata: JSON.stringify({
             transactionNumber,
             totalAmount: totals.totalAmount,
             paymentMethod: input.paymentMethod,
             itemCount: lineItemsToCreate.length,
-          },
+          }),
         },
       })
 

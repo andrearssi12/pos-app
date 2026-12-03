@@ -28,8 +28,8 @@ export async function getCategories(params?: {
     ...(search
       ? {
           OR: [
-            { name: { contains: search, mode: "insensitive" as const } },
-            { description: { contains: search, mode: "insensitive" as const } },
+            { name: { contains: search } },
+            { description: { contains: search } },
           ],
         }
       : {}),

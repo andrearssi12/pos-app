@@ -62,14 +62,14 @@ export async function getDashboardData() {
     >`
       SELECT id, name, sku, stock, "minimumStock", unit
       FROM "Product"
-      WHERE "isActive" = true AND stock <= "minimumStock"
+      WHERE "isActive" = 1 AND stock <= "minimumStock"
       ORDER BY stock ASC
       LIMIT 6
     `,
-    db.$queryRaw<Array<{ count: bigint }>>`
-      SELECT COUNT(*)::bigint AS count
+    db.$queryRaw<Array<{ count: number | bigint }>>`
+      SELECT COUNT(*) AS count
       FROM "Product"
-      WHERE "isActive" = true AND stock <= "minimumStock"
+      WHERE "isActive" = 1 AND stock <= "minimumStock"
     `,
     db.transaction.findMany({
       where: txFilter,

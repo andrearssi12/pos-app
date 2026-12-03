@@ -6,7 +6,7 @@ import { hasPermission } from "@/server/permissions"
 import { requireSessionPermission } from "@/server/auth-guard"
 import { serializeTransaction, serializeTransactionItem } from "@/server/serializers"
 import { buildCsv } from "@/lib/csv"
-import type { MovementType, PaymentMethod, TransactionStatus } from "@prisma/client"
+import type { MovementType, PaymentMethod, TransactionStatus } from "@/lib/constants"
 
 export async function getTransactions(params?: {
   search?: string
@@ -32,7 +32,7 @@ export async function getTransactions(params?: {
       : {}),
     ...(search
       ? {
-          transactionNumber: { contains: search, mode: "insensitive" as const },
+          transactionNumber: { contains: search },
         }
       : {}),
   }
@@ -151,7 +151,7 @@ export async function reverseTransaction(
           action: action === "CANCELLED" ? "CANCEL_TRANSACTION" : "REFUND_TRANSACTION",
           entityType: "Transaction",
           entityId: id,
-          metadata: { transactionNumber: existing.transactionNumber, reason },
+          metadata: JSON.stringify({ transactionNumber: existing.transactionNumber, reason }),
         },
       })
     })

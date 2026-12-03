@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# desktop offline build & local sqlite db
+/desktop-dist/
+/dist-electron/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

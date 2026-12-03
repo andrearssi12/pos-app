@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { db } from "@/server/db"
-import type { MovementType } from "@prisma/client"
+import type { MovementType } from "@/lib/constants"
 
 export const stockAdjustmentSchema = z.object({
   productId: z.string().min(1, "Product is required"),
@@ -21,10 +21,10 @@ export async function executeStockAdjustment(userId: string, rawInput: StockAdju
 
   try {
     const result = await db.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<Array<{ id: string; name: string; stock: number }>>`
-        SELECT id, name, stock FROM "Product" WHERE id = ${productId} FOR UPDATE
-      `
-      const product = rows[0]
+      const product = await tx.product.findUnique({
+        where: { id: productId },
+        select: { id: true, name: true, stock: true },
+      })
       if (!product) throw new Error("Product not found")
 
       const previousStock = product.stock
@@ -77,7 +77,7 @@ export async function executeStockAdjustment(userId: string, rawInput: StockAdju
           action: "ADJUST_STOCK",
           entityType: "Product",
           entityId: productId,
-          metadata: { mode, previousStock, resultingStock, quantityDelta, reason },
+          metadata: JSON.stringify({ mode, previousStock, resultingStock, quantityDelta, reason }),
         },
       })
 
